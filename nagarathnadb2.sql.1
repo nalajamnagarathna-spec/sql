@@ -1,0 +1,297 @@
+CREATE TABLE drivers (
+    driver_id NUMBER PRIMARY KEY,
+    driver_name VARCHAR2(50),
+    city VARCHAR2(50),
+    rating NUMBER
+);
+
+INSERT INTO drivers VALUES (1, 'Ramesh', 'Hyderabad', 4);
+INSERT INTO drivers VALUES (2, 'Suresh', 'Chennai', 4);
+INSERT INTO drivers VALUES (3, 'Mahesh', 'Delhi', 5);
+INSERT INTO drivers VALUES (4, 'Naresh', 'Mumbai', 3);
+INSERT INTO drivers VALUES (5, 'Rajesh', 'Bangalore',3.5);
+
+CREATE TABLE rides (
+    ride_id NUMBER PRIMARY KEY,
+    customer_name VARCHAR2(50),
+    pickup_location VARCHAR2(50),
+    drop_location VARCHAR2(50),
+    fare NUMBER,
+    ride_date DATE,
+    driver_id NUMBER,
+    CONSTRAINT fk_driver
+    FOREIGN KEY (driver_id)
+    REFERENCES drivers(driver_id)
+);
+
+
+INSERT INTO rides VALUES (101, 'Anil', 'Ameerpet', 'Banjara Hills', 300, TO_DATE('10-04-2026','DD-MM-YYYY'), 1);
+INSERT INTO rides VALUES (102, 'Sita', 'T Nagar', 'Adyar', 200, TO_DATE('09-04-2026','DD-MM-YYYY'), 2);
+INSERT INTO rides VALUES (103, 'Ravi', 'Connaught Place', 'Karol Bagh', 250, TO_DATE('08-04-2026','DD-MM-YYYY'), 3);
+INSERT INTO rides VALUES (104, 'Priya', 'Ameerpet', 'Gachibowli', 350, TO_DATE('07-04-2026','DD-MM-YYYY'), 1);
+INSERT INTO rides VALUES (105, 'Kiran', 'Bandra', 'Andheri', 400, TO_DATE('06-04-2026','DD-MM-YYYY'), 4);
+INSERT INTO rides VALUES (106, 'Meena', 'MG Road', 'Whitefield', 500, TO_DATE('05-04-2026','DD-MM-YYYY'), 5);
+
+SELECT r.customer_name, d.driver_name, r. drop_location
+FROM rides r
+JOIN drivers d
+ON r.driver_id = d.driver_id;
+
+
+-- driver name with fare
+SELECT d.driver_name, SUM(r.fare) AS total_earnings
+FROM rides r
+JOIN drivers d
+ON r.driver_id = d.driver_id
+GROUP BY d.driver_name
+HAVING COUNT(*) > 1;
+
+
+SELECT 
+    d.driver_name,
+    COUNT(*) AS total_rides,
+    SUM(r.fare) AS total_earnings,
+    AVG(r.fare) AS avg_fare
+FROM rides r
+JOIN drivers d
+ON r.driver_id = d.driver_id
+GROUP BY d.driver_name
+HAVING SUM(r.fare) > 500
+ORDER BY total_earnings DESC;
+
+--Find the driver who earned the highest total fare
+
+SELECT 
+    d.driver_name,
+    COUNT(*) AS total_rides,
+   FROM rides r
+JOIN drivers d
+ON r.driver_id = d.driver_id
+GROUP BY d.driver_name
+
+--Find customers who took rides with drivers having rating ? 4
+SELECT 
+    r.customer_name,
+    d.driver_name,
+    d.rating
+FROM drivers d
+JOIN rides r
+ON d.driver_id = r.driver_id
+WHERE d.rating >= 4;
+--Find the city which generated the highest total earnings
+SELECT 
+    d.city,  
+    SUM(r.fare) AS total_earnings
+FROM drivers d
+JOIN rides r
+ON d.driver_id = r.driver_id
+GROUP BY d.city
+ORDER BY total_earnings DESC;
+FETCH FIRST 1 ROW ONLY;
+
+--driver with zero rides
+
+SELECT d.driver_name
+FROM drivers d
+LEFT JOIN rides r
+ON d.driver_id = r.driver_id
+WHERE r.driver_id IS NULL;
+
+-- second highest
+SELECT driver_name, total_earnings
+FROM (
+    SELECT 
+        d.driver_name,
+        SUM(r.fare) AS total_earnings,
+        DENSE_RANK() OVER (ORDER BY SUM(r.fare) DESC) AS rnk
+    FROM drivers d
+    JOIN rides r
+    ON d.driver_id = r.driver_id
+    GROUP BY d.driver_name
+)
+WHERE rnk = 2;
+-- row_number
+SELECT 
+    r.ride_id,
+    r.fare,
+    ROW_NUMBER() OVER (ORDER BY r.fare DESC) AS rn
+FROM rides r;
+
+--RANK
+
+SELECT 
+    d.driver_name,
+    SUM(r.fare) AS total,
+    RANK() OVER (ORDER BY SUM(r.fare) DESC) AS rnk
+FROM drivers d
+JOIN rides r ON d.driver_id = r.driver_id
+GROUP BY d.driver_name;
+
+--NTILE
+
+SELECT 
+    r.ride_id,
+    r.fare,
+    NTILE(3) OVER (ORDER BY r.fare DESC) AS grp
+FROM rides r;
+
+--LAG
+
+SELECT 
+    r.ride_id,
+    r.fare,
+    LAG(r.fare) OVER (ORDER BY r.ride_date) AS prev_fare
+FROM rides r;
+
+--SUM() OVER()
+SELECT 
+    r.ride_id,
+    r.fare,
+    SUM(r.fare) OVER (ORDER BY r.ride_date) AS running_total
+FROM rides r;
+
+--PARTITION
+SELECT 
+    d.driver_name,
+    r.fare,
+    SUM(r.fare) OVER (PARTITION BY d.driver_name) AS total_per_driver
+FROM drivers d
+JOIN rides r ON d.driver_id = r.driver_id;
+
+
+SELECT 
+    d.driver_name, 
+    SUM(r.fare) AS total_earnings
+FROM drivers d
+JOIN rides r
+ON d.driver_id = r.driver_id
+GROUP BY d.driver_name
+HAVING SUM(r.fare) > (
+    SELECT AVG(total_earnings)
+    FROM (
+        SELECT SUM(fare) AS total_earnings
+        FROM rides
+        GROUP BY driver_id
+    )
+);
+_______________________________________________________________________________
+
+CREATE TABLE Patients (
+    patient_id INT PRIMARY KEY,
+    patient_name VARCHAR(50),
+    age INT,
+    gender VARCHAR(10),
+    doctor_id INT
+);
+ 
+CREATE TABLE Doctors (
+    doctor_id INT PRIMARY KEY,
+    doctor_name VARCHAR(50),
+    department VARCHAR(50)
+);
+
+CREATE TABLE Bills (
+    bill_id INT PRIMARY KEY,
+    patient_id INT,
+    bill_amount DECIMAL(10,2)
+);
+
+INSERT INTO Doctors VALUES(1, 'Dr. Sharma', 'Cardiology');
+INSERT INTO Doctors VALUES(2, 'Dr. Reddy', 'Neurology');
+INSERT INTO Doctors VALUES(3, 'Dr. Kumar', 'Orthopedics');
+
+INSERT INTO Patients VALUES(101, 'Ravi', 35, 'Male', 1);
+INSERT INTO Patients VALUES(102, 'Priya', 28, 'Female', 2);
+INSERT INTO Patients VALUES(103, 'Rahul', 45, 'Male', 3);
+INSERT INTO Patients VALUES(104, 'Anjali', 32, 'Female', 2);
+INSERT INTO Patients VALUES(105, 'Kiran', 60, 'Male', 1);
+
+INSERT INTO Bills VALUES(1, 101, 25000.00);
+INSERT INTO Bills VALUES(1, 101, 25000.00);
+INSERT INTO Bills VALUES(2, 102, 40000.00);
+INSERT INTO Bills VALUES(3, 103, 18000.00);
+INSERT INTO Bills VALUES(4, 104, 35000.00);
+INSERT INTO Bills VALUES(5, 105, 50000.00);
+
+-- ==========================
+-- 3. QUERIES USING JOINS
+-- ==========================
+
+-- Query 1: Patient Name and Doctor Name
+
+SELECT
+    p.patient_name,
+    d.doctor_name
+FROM Patients p
+JOIN Doctors d
+ON p.doctor_id = d.doctor_id;
+
+-- Query 2: Patient, Doctor and Department
+SELECT
+    p.patient_name,
+    d.doctor_name,
+    d.department
+FROM Patients p
+JOIN Doctors d
+ON p.doctor_id = d.doctor_id;
+
+-- Query 3: Patient and Bill Amount
+SELECT
+    p.patient_name,
+    b.bill_amount
+FROM Patients p
+JOIN Bills b
+ON p.patient_id = b.patient_id;
+
+-- Query 4: Complete Report (3 Table Join)
+SELECT
+    p.patient_name,
+    p.age,
+    d.doctor_name,
+    d.department,
+    b.bill_amount
+FROM Patients p
+JOIN Doctors d
+ON p.doctor_id = d.doctor_id
+JOIN Bills b
+ON p.patient_id = b.patient_id;
+
+-- Query 5: Patients Whose Bill is Greater Than 30000
+SELECT
+    p.patient_name,
+    d.department,
+    b.bill_amount
+FROM Patients p
+JOIN Doctors d
+ON p.doctor_id = d.doctor_id
+JOIN Bills b
+ON p.patient_id = b.patient_id
+WHERE b.bill_amount > 30000;
+
+-- Query 6: Department-wise Total Revenue
+SELECT
+    d.department,
+    SUM(b.bill_amount) AS total_revenue
+FROM Patients p
+JOIN Doctors d
+ON p.doctor_id = d.doctor_id
+JOIN Bills b
+ON p.patient_id = b.patient_id
+GROUP BY d.department;
+
+-- Query 7: Average Bill by Department
+SELECT
+    d.department,
+    AVG(b.bill_amount) AS average_bill
+FROM Patients p
+JOIN Doctors d
+ON p.doctor_id = d.doctor_id
+JOIN Bills b
+ON p.patient_id = b.patient_id
+GROUP BY d.department;
+
+commit;
+
+
+
+
